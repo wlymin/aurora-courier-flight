@@ -1,38 +1,36 @@
-// main.ts — hands Aurora Courier in: copies game/ and screenshots/ to the
-// output directory and writes dossier.json with the kit's buildDossier.
-// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Aurora Courier hand-in program.
+//
+// The grader runs this file with Node 22 from the repository root. It stages
+// the playable game and its screenshots into the output directory, then asks
+// the vendored make.fun library to build the dossier the judge reads. Locally
+// MAKEFUN_OUTPUT_DIR stands in for the grader's /output.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildDossier } from "./vendor/makefun-game.ts";
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL(".", import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, "game"), join(out, "game"), { recursive: true });
-mkdirSync(join(out, "screenshots"), { recursive: true });
-if (existsSync(join(here, "screenshots"))) {
-  cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
+// Stage one deliverable folder, replacing whatever a previous run left there.
+function stageFolder(name: string): void {
+  cpSync(join(repoRoot, name), join(outputDir, name), {
+    recursive: true,
+    force: true,
+  });
 }
 
-// The caps this bounty grades under: 160 KiB of source text in the
-// dossier, at most 4 screenshots of 256 KiB, and the game/ size limits.
-const caps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
+mkdirSync(outputDir, { recursive: true });
+stageFolder('game');
+stageFolder('screenshots');
 
-try {
-  const dossier = buildDossier(out, caps);
-  writeFileSync(join(out, "dossier.json"), dossier);
-  console.log(`dossier.json written (${dossier.length} bytes) to ${out}`);
-} catch (err) {
-  console.error(`main.ts: no dossier.json written: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-}
+// Caps for this bounty: 160 KiB of source text in the dossier, at most four
+// screenshots of at most 256 KiB each.
+const dossierBytes = buildDossier(repoRoot, {
+  text_max_bytes: 163_840,
+  screenshots: { max: 4, max_bytes: 262_144 },
+});
+writeFileSync(join(outputDir, 'dossier.json'), dossierBytes);
+
+console.log(`Aurora Courier handed in: game, screenshots and dossier.json (${dossierBytes.length} bytes) in ${outputDir}`);
